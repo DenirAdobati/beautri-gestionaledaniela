@@ -413,8 +413,9 @@
 
   <!-- Firebase SDK Compat -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <script src="firebase-config-v2.js?v=54"></script>
+  <script src="firebase-config-v2.js?v=65"></script>
 
   <script>
     // Mappa delle etichette descrittive per il layout admin
@@ -471,6 +472,25 @@
       console.warn("Firebase non connesso in visualizza-pre:", e);
     }
 
+
+    // Aspetta che Firebase dica chi è collegato (il login si fa dal gestionale, stesso dominio)
+    function waitForStaffUser() {
+      return new Promise(resolve => {
+        if (!firebaseActive || typeof firebase.auth !== 'function') return resolve(null);
+        const unsubscribe = firebase.auth().onAuthStateChanged(user => {
+          unsubscribe();
+          resolve(user && !user.isAnonymous ? user : null);
+        });
+      });
+    }
+
+    // Rende innocuo un testo scritto dal cliente prima di inserirlo nell'HTML
+    function esc(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     async function loadDocument() {
       const urlParams = new URLSearchParams(window.location.search);
       const docId = urlParams.get('id');
@@ -482,6 +502,11 @@
 
       try {
         if (firebaseActive) {
+          const staffUser = await waitForStaffUser();
+          if (!staffUser) {
+            showError("Accesso richiesto. Apri il gestionale, fai l'accesso con email e password e riprova.");
+            return;
+          }
           const doc = await db.collection('tricologia_consultations').doc(docId).get();
           if (doc.exists) {
             docData = doc.data();
@@ -570,14 +595,15 @@
       addAnswerCard(container, "16", "Cosa vorrebbe fare ancora", true, true);
 
       // Foto prodotti
-      if (docData.productImageUrl) {
+      const safeImageUrl = (typeof docData.productImageUrl === 'string' && docData.productImageUrl.startsWith('https://firebasestorage.googleapis.com/')) ? esc(docData.productImageUrl) : '';
+      if (safeImageUrl) {
         const photoCard = document.createElement("div");
         photoCard.className = "answer-card full-width";
         photoCard.innerHTML = `
           <span class="answer-q">Foto prodotti allegata dal cliente</span>
           <div class="product-img-box">
-            <a href="${docData.productImageUrl}" target="_blank" title="Clicca per ingrandire">
-              <img src="${docData.productImageUrl}" class="product-img-preview" alt="Foto prodotti cliente">
+            <a href="${safeImageUrl}" target="_blank" rel="noopener" title="Clicca per ingrandire">
+              <img src="${safeImageUrl}" class="product-img-preview" alt="Foto prodotti cliente">
             </a>
           </div>
         `;
@@ -606,15 +632,15 @@
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
             <div style="background: #fff; border-radius: 8px; padding: 12px; border: 1px solid var(--border);">
               <label style="font-size: 12px; font-weight: 700; color: var(--dark); display: block; margin-bottom: 6px;">Soddisfazione cute e capelli (1-10)</label>
-              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_satisfaction" value="${v1}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
+              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_satisfaction" value="${esc(v1)}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
             </div>
             <div style="background: #fff; border-radius: 8px; padding: 12px; border: 1px solid var(--border);">
               <label style="font-size: 12px; font-weight: 700; color: var(--dark); display: block; margin-bottom: 6px;">Problema sotto controllo (1-10)</label>
-              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_control" value="${v2}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
+              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_control" value="${esc(v2)}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
             </div>
             <div style="background: #fff; border-radius: 8px; padding: 12px; border: 1px solid var(--border);">
               <label style="font-size: 12px; font-weight: 700; color: var(--dark); display: block; margin-bottom: 6px;">A proprio agio in pubblico (1-10)</label>
-              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_social" value="${v3}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
+              <input type="number" min="1" max="10" class="edit-input" data-qkey="scale_social" value="${esc(v3)}" placeholder="1-10" style="font-size: 18px; font-weight: 800;">
             </div>
           </div>
         `;
@@ -625,7 +651,7 @@
               <div style="font-size: 12px; color: var(--gray); font-weight: 700; margin-bottom: 6px;">Soddisfazione Cute e Capelli</div>
               <div style="font-size: 22px; font-weight: 900; color: #111827; display: flex; align-items: center; gap: 8px;">
                 <span>${getScoreEmoji(v1)}</span>
-                <span style="color: #D9A700;">${v1 || '-'}</span>
+                <span style="color: #D9A700;">${esc(v1 || '-')}</span>
                 <span style="font-size: 13px; color: var(--gray); font-weight: 600;">/ 10</span>
               </div>
             </div>
@@ -633,7 +659,7 @@
               <div style="font-size: 12px; color: var(--gray); font-weight: 700; margin-bottom: 6px;">Problema Sotto Controllo</div>
               <div style="font-size: 22px; font-weight: 900; color: #111827; display: flex; align-items: center; gap: 8px;">
                 <span>${getScoreEmoji(v2)}</span>
-                <span style="color: #D9A700;">${v2 || '-'}</span>
+                <span style="color: #D9A700;">${esc(v2 || '-')}</span>
                 <span style="font-size: 13px; color: var(--gray); font-weight: 600;">/ 10</span>
               </div>
             </div>
@@ -641,7 +667,7 @@
               <div style="font-size: 12px; color: var(--gray); font-weight: 700; margin-bottom: 6px;">A Tuo Agio in Pubblico</div>
               <div style="font-size: 22px; font-weight: 900; color: #111827; display: flex; align-items: center; gap: 8px;">
                 <span>${getScoreEmoji(v3)}</span>
-                <span style="color: #D9A700;">${v3 || '-'}</span>
+                <span style="color: #D9A700;">${esc(v3 || '-')}</span>
                 <span style="font-size: 13px; color: var(--gray); font-weight: 600;">/ 10</span>
               </div>
             </div>
@@ -663,33 +689,33 @@
         // Modalità Modifica attiva
         if (isTextarea) {
           const val = docData.answers?.[qKey] || '';
-          html += `<textarea class="edit-textarea" data-qkey="${qKey}">${val}</textarea>`;
+          html += `<textarea class="edit-textarea" data-qkey="${qKey}">${esc(val)}</textarea>`;
         } else if (isCheck) {
           // Checkbox separate da nuova riga per massima facilità di lettura ed editing su iPad
           const arr = docData.checkAns?.[qKey] || [];
           const other = docData.answers?.[qKey + "-other"] || '';
           let val = arr.join("\n");
           if (other.trim()) val += (val ? "\n" : "") + "Altro: " + other;
-          html += `<textarea class="edit-textarea" data-qkey="${qKey}" data-ischeck="true" placeholder="Opzioni (una per riga o separate da virgola)…">${val}</textarea>`;
+          html += `<textarea class="edit-textarea" data-qkey="${qKey}" data-ischeck="true" placeholder="Opzioni (una per riga o separate da virgola)…">${esc(val)}</textarea>`;
         } else {
           // Input normale
           const val = docData.answers?.[qKey] || '';
-          html += `<input type="text" class="edit-input" data-qkey="${qKey}" value="${val}">`;
+          html += `<input type="text" class="edit-input" data-qkey="${qKey}" value="${esc(val)}">`;
         }
       } else {
         // Modalità Visualizzazione normale
         if (isCheck) {
           const arr = docData.checkAns?.[qKey] || [];
           const other = docData.answers?.[qKey + "-other"] || '';
-          let badgesHTML = arr.map(v => `<span class="badge-item">${v}</span>`).join('');
-          if (other.trim()) badgesHTML += `<span class="badge-item" style="background:#FEF3C7; color:#B45309;">Altro: ${other}</span>`;
+          let badgesHTML = arr.map(v => `<span class="badge-item">${esc(v)}</span>`).join('');
+          if (other.trim()) badgesHTML += `<span class="badge-item" style="background:#FEF3C7; color:#B45309;">Altro: ${esc(other)}</span>`;
           html += `<div class="badge-list">${badgesHTML || '-'}</div>`;
         } else {
           const val = docData.answers?.[qKey] || '-';
           if (isTextarea) {
-            html += `<div style="background:#fff; border: 1px solid var(--border); padding:10px; border-radius:6px; font-size:13.5px; white-space: pre-wrap; margin-top:4px;">${val}</div>`;
+            html += `<div style="background:#fff; border: 1px solid var(--border); padding:10px; border-radius:6px; font-size:13.5px; white-space: pre-wrap; margin-top:4px;">${esc(val)}</div>`;
           } else {
-            html += `<span class="answer-a">${val}</span>`;
+            html += `<span class="answer-a">${esc(val)}</span>`;
           }
         }
       }

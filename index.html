@@ -19,76 +19,23 @@
   <link rel="stylesheet" href="style.css?v=72">
   <link rel="stylesheet" href="style_scheda_interna.css?v=66">
   <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
-
-  <!-- Passcode Lock Screen Overlay (Admin Only) -->
-  <div id="passcode-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #12161C; z-index: 9999; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
-    <div style="background: #1E232B; padding: 40px 30px; border-radius: 12px; max-width: 320px; width: 90%; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #2A313C;">
-      <div style="font-size: 24px; font-weight: 800; color: #FFF; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">BEAU<span style="color: #F5C200;">TRÌ</span></div>
-      <div style="color: #F5C200; font-size: 13px; font-weight: 700; text-transform: uppercase; margin-bottom: 24px; letter-spacing: 0.1em;">Accesso Riservato</div>
-      <p style="color: #9CA3AF; font-size: 14px; margin-bottom: 20px;">Inserisci il codice di sicurezza a 4 cifre per accedere al gestionale:</p>
-      
-      <div style="display: flex; justify-content: center; gap: 12px; margin-bottom: 24px;">
-        <input type="password" id="pin-input" maxlength="4" placeholder="••••" style="width: 140px; text-align: center; font-size: 28px; letter-spacing: 8px; padding: 10px; border-radius: 8px; border: 1.5px solid #2A313C; background: #12161C; color: #F5C200; outline: none;">
-      </div>
-      
-      <button type="button" id="btn-unlock" style="width: 100%; padding: 12px; border-radius: 8px; border: none; background: #F5C200; color: #12161C; font-weight: 700; font-size: 15px; cursor: pointer; transition: background 0.2s;">Sblocca</button>
-      <div id="pin-error" style="color: #EF4444; font-size: 13px; font-weight: 700; margin-top: 14px; display: none;">❌ Codice non corretto!</div>
-    </div>
-  </div>
-
-  <script>
-    (function() {
-      const isAdmin = window.location.search.includes('admin=true');
-      if (!isAdmin) return;
-
-      const isUnlocked = sessionStorage.getItem('beautri_admin_unlocked') === 'true';
-      const overlay = document.getElementById('passcode-overlay');
-      if (overlay && !isUnlocked) {
-        overlay.style.display = 'flex';
-      }
-
-      window.addEventListener('DOMContentLoaded', () => {
-        const pinInput = document.getElementById('pin-input');
-        const btnUnlock = document.getElementById('btn-unlock');
-        const pinError = document.getElementById('pin-error');
-        const CORRECT_PIN = "1938";
-
-        if (pinInput && btnUnlock) {
-          const attemptUnlock = () => {
-            if (pinInput.value === CORRECT_PIN) {
-              sessionStorage.setItem('beautri_admin_unlocked', 'true');
-              overlay.style.display = 'none';
-              pinError.style.display = 'none';
-            } else {
-              pinError.style.display = 'block';
-              pinInput.value = "";
-              pinInput.focus();
-            }
-          };
-
-          btnUnlock.onclick = attemptUnlock;
-          pinInput.onkeyup = (e) => {
-            if (e.key === 'Enter') attemptUnlock();
-          };
-          
-          if (overlay && overlay.style.display === 'flex') {
-            setTimeout(() => pinInput.focus(), 100);
-          }
-        }
-      });
-    })();
-  </script>
 
   <!-- HEADER -->
   <header class="header">
     <div class="header-top">
       <a href="#" class="logo">BEAU<span>TRÌ</span></a>
-      <div class="user-badge" id="settings-trigger">
-        <i data-lucide="settings" style="width: 16px; height: 16px;"></i>
-        <span>Configurazione</span>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="user-badge" id="settings-trigger">
+          <i data-lucide="settings" style="width: 16px; height: 16px;"></i>
+          <span>Configurazione</span>
+        </div>
+        <div class="user-badge" id="btn-logout" style="display: none; cursor: pointer;">
+          <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+          <span>Esci</span>
+        </div>
       </div>
     </div>
     
@@ -129,7 +76,7 @@
         <form id="login-form">
           <div class="form-group" style="text-align: left;">
             <label for="login-email">Email</label>
-            <input type="text" id="login-email" placeholder="daniela@beautri.it" required autocomplete="email">
+            <input type="text" inputmode="email" id="login-email" placeholder="Email" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
           </div>
           <div class="form-group" style="text-align: left;">
             <label for="login-password">Password</label>
@@ -139,6 +86,7 @@
             <i data-lucide="log-in" style="width: 18px; height: 18px;"></i>
             Accedi al Gestionale
           </button>
+          <div id="login-error" style="display: none; color: var(--red); font-size: 14px; font-weight: 700; margin-top: 14px;"></div>
         </form>
       </div>
     </div>
@@ -532,7 +480,7 @@
   <script src="firebase-config-v2.js?v=65">
   </script>
   <!-- Application Logic -->
-  <script src="app_v3.js?v=72"></script>
+  <script src="app_v3.js?v=73"></script>
 
   <script>
     // Initialize lucide icons

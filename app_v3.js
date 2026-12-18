@@ -63,6 +63,13 @@ window.addEventListener('unhandledrejection', function(e) {
   let existingPdfUrl = null;
   let editingConsultationId = null;
 
+  // Rende innocuo un testo prima di inserirlo nell'HTML (i nomi arrivano anche dal questionario pubblico)
+  function escHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   // Inizializzazione Firebase
   function initFirebase() {
     try {
@@ -201,33 +208,84 @@ window.addEventListener('unhandledrejection', function(e) {
     const toastTitle = document.getElementById('toast-title');
     const toastDesc = document.getElementById('toast-desc');
 
-    // 1. Gestione Autenticazione (Bypassa login form, usa auth anonima se disponibile)
-    loginView.style.display = "none";
-    appContent.style.display = "block";
-    nav.style.display = "flex";
-    if (btnLogout) btnLogout.style.display = "none";
-    loadDefaultValues();
-    loadClientsHistory();
-
+    // 1. Gestione Autenticazione: accesso con email e password (Firebase Auth)
     const versionStatus = document.getElementById('app-version-status');
+    const loginError = document.getElementById('login-error');
+    const loginSubmitBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
+
+    function showAdminApp() {
+      loginView.style.display = "none";
+      appContent.style.display = "block";
+      nav.style.display = "flex";
+      if (btnLogout) btnLogout.style.display = firebaseActive ? "flex" : "none";
+    }
+
+    function showLoginScreen() {
+      appContent.style.display = "none";
+      nav.style.display = "none";
+      if (btnLogout) btnLogout.style.display = "none";
+      loginView.style.display = "flex";
+    }
+
+    loadDefaultValues();
 
     if (firebaseActive) {
-      if (versionStatus) {
-        versionStatus.innerHTML = `Gestione Tricologia v1.0.0<br><span style="color: var(--gold); font-weight: 600;">Connesso a Firebase: ${firebase.app().options.projectId}</span>`;
-      }
-      auth.signInAnonymously()
-        .then(() => {
-          console.log("Autenticazione anonima completata con successo.");
-          loadClientsHistory();
-        })
-        .catch(error => {
-          console.error("Autenticazione anonima fallita. Verifica che sia abilitata nella console di Firebase:", error);
+      // Finché Firebase non dice chi è collegato, non mostrare né il gestionale né il login
+      appContent.style.display = "none";
+      nav.style.display = "none";
+      loginView.style.display = "none";
+      if (btnLogout) btnLogout.style.display = "none";
+
+      auth.onAuthStateChanged(user => {
+        if (user && !user.isAnonymous) {
+          showAdminApp();
           if (versionStatus) {
-            versionStatus.innerHTML = `Gestione Tricologia v1.0.0<br><span style="color: var(--red); font-weight: 600;">Errore Auth: ${error.message}</span>`;
+            versionStatus.innerHTML = `Gestione Tricologia v1.0.0<br><span style="color: var(--gold); font-weight: 600;">Connesso a Firebase: ${firebase.app().options.projectId}</span>`;
           }
-        });
+          loadClientsHistory();
+        } else {
+          // Una vecchia sessione anonima non vale come accesso: va chiusa
+          if (user && user.isAnonymous) {
+            auth.signOut().catch(err => console.warn("Chiusura sessione anonima fallita:", err));
+          }
+          clientsList.innerHTML = '';
+          showLoginScreen();
+        }
+      });
+
+      if (loginForm) {
+        loginForm.onsubmit = async function(e) {
+          e.preventDefault();
+          const email = document.getElementById('login-email').value.trim();
+          const password = document.getElementById('login-password').value;
+          if (loginError) loginError.style.display = "none";
+          if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+          try {
+            await auth.signInWithEmailAndPassword(email, password);
+            document.getElementById('login-password').value = "";
+          } catch (error) {
+            console.error("Accesso fallito:", error);
+            let msg = "Email o password non corretti.";
+            if (error.code === 'auth/too-many-requests') msg = "Troppi tentativi. Aspetta qualche minuto e riprova.";
+            if (error.code === 'auth/network-request-failed') msg = "Nessuna connessione a internet. Riprova.";
+            if (loginError) {
+              loginError.textContent = msg;
+              loginError.style.display = "block";
+            }
+          } finally {
+            if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+          }
+        };
+      }
+
+      if (btnLogout) {
+        btnLogout.onclick = () => {
+          if (confirm("Vuoi uscire dal gestionale?")) auth.signOut();
+        };
+      }
     } else {
-      // Modalità Offline (senza auth)
+      // Modalità Offline (senza auth): solo dati salvati su questo dispositivo
+      showAdminApp();
       if (versionStatus) {
         versionStatus.innerHTML = `Gestione Tricologia v1.0.0<br><span style="color: var(--red); font-weight: 600;">Modalità Offline</span>`;
       }
@@ -247,7 +305,6 @@ window.addEventListener('unhandledrejection', function(e) {
         badge.style.verticalAlign = 'middle';
         logoEl.appendChild(badge);
       }
-      loadDefaultValues();
       loadClientsHistory();
     }
 
@@ -747,9 +804,8 @@ window.addEventListener('unhandledrejection', function(e) {
 
         if (firebaseActive) {
           // 1. Assicurati che l'utente sia autenticato prima di caricare
-          if (!auth.currentUser) {
-            console.log("Nessun utente autenticato. Tentativo di accesso anonimo...");
-            await auth.signInAnonymously();
+          if (!auth.currentUser || auth.currentUser.isAnonymous) {
+            throw new Error("Sessione scaduta. Ricarica la pagina e rifai l'accesso.");
           }
 
           // 2. Carica PDF su Firebase Storage se è stato fornito un nuovo file
@@ -1262,9 +1318,6 @@ window.addEventListener('unhandledrejection', function(e) {
       // Salva anche su Firestore o localStorage senza alterare gli altri campi del documento
       try {
         if (firebaseActive) {
-          if (auth && !auth.currentUser) {
-            await auth.signInAnonymously();
-          }
           await db.collection('tricologia_consultations').doc(clientId).set({
             notifDismissed: true
           }, { merge: true });
@@ -1304,7 +1357,7 @@ window.addEventListener('unhandledrejection', function(e) {
 
       activeNotifs.forEach(notif => {
         const client = notif.client;
-        const displayName = formatNameTitleCase(client.name || 'Cliente Senza Nome');
+        const displayName = escHtml(formatNameTitleCase(client.name || 'Cliente Senza Nome'));
         const isMaint = notif.type === 'mantenimento';
 
         const expDateStr = notif.expiryDayStart.toLocaleDateString('it-IT', {
@@ -1363,8 +1416,10 @@ window.addEventListener('unhandledrejection', function(e) {
         let items = [];
 
         if (firebaseActive) {
-          if (auth && !auth.currentUser) {
-            await auth.signInAnonymously();
+          // Lo storico si legge solo dopo l'accesso con email e password
+          if (!auth || !auth.currentUser || auth.currentUser.isAnonymous) {
+            clientsList.innerHTML = '';
+            return;
           }
           const snapshot = await db.collection('tricologia_consultations').orderBy('createdAt', 'desc').get();
           snapshot.forEach(doc => {
@@ -1568,7 +1623,7 @@ window.addEventListener('unhandledrejection', function(e) {
           <summary class="client-folder-summary">
             <div class="folder-header">
               <i data-lucide="folder" style="width: 18px; height: 18px; color: var(--gold); margin-right: 4px; vertical-align: middle;"></i>
-              <span class="folder-name">${folder.displayName}</span>
+              <span class="folder-name">${escHtml(folder.displayName)}</span>
               <span class="folder-count">${docCount} ${docWord}</span>
             </div>
             <i data-lucide="chevron-down" class="chevron-icon"></i>
@@ -1643,7 +1698,7 @@ window.addEventListener('unhandledrejection', function(e) {
           
           let subText = "";
           if (isScheda) {
-            subText = `<span style="background: rgba(245, 194, 0, 0.15); color: var(--gold); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; margin-right: 6px;">SCHEDA INTERNA</span> Caso: ${(client.casoTipo || 'generico').toUpperCase()}`;
+            subText = `<span style="background: rgba(245, 194, 0, 0.15); color: var(--gold); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; margin-right: 6px;">SCHEDA INTERNA</span> Caso: ${escHtml((client.casoTipo || 'generico').toUpperCase())}`;
           } else if (isPreConsulenza) {
             let label = "PRE-CONSULENZA (DA MODIFICARE)";
             let badgeBg = "rgba(245, 158, 11, 0.15)";
@@ -1660,7 +1715,7 @@ window.addEventListener('unhandledrejection', function(e) {
             }
             subText = `<span style="background: ${badgeBg}; color: ${badgeColor}; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; margin-right: 6px;">${label}</span>`;
           } else {
-            subText = `${client.treatment} (${client.sessions} sedute - €${(client.price || 0).toFixed(2)})`;
+            subText = `${escHtml(client.treatment)} (${escHtml(client.sessions)} sedute - €${(Number(client.price) || 0).toFixed(2)})`;
           }
 
           card.innerHTML = `
@@ -1879,10 +1934,6 @@ window.addEventListener('unhandledrejection', function(e) {
     // ═══════════════════════════════════════
     // SEZIONE INTEGRATA: SCHEDA INTERNA (QUESTIONARIO)
     // ═══════════════════════════════════════
-
-    // Costanti e configurazioni
-    const HTML2PDF_API_KEY = 'kpmUzBuAUjJTxjjvYHB8DnzIwn6vh6ahcqbKoUCj8sU3X7qiQdyTwZYLltQedyLh';
-    const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby0Z8WWJui6NSTG1dpiD3RFUkzQWqgimkfPT7wZ3_hXLbW90qb_HfHAh_Qf1RP2ZQDc/exec';
 
     // Domande
     const Q_CONOSCITIVA = [
@@ -2634,82 +2685,6 @@ window.addEventListener('unhandledrejection', function(e) {
       }
     }
 
-    async function generaPdfBase64(htmlContent, retries = 3) {
-      for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-          const pdfResponse = await fetchWithTimeout('https://api.html2pdf.app/v1/generate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              apiKey: HTML2PDF_API_KEY,
-              html: htmlContent,
-              format: 'A4',
-              marginTop: 20,
-              marginBottom: 20,
-              marginLeft: 20,
-              marginRight: 20
-            })
-          }, 30000);
-          
-          if (!pdfResponse.ok) {
-            throw new Error('HTTP ' + pdfResponse.status);
-          }
-          
-          const pdfBlob = await pdfResponse.blob();
-          
-          if (!pdfBlob || pdfBlob.size < 1000) {
-            throw new Error('PDF vuoto o corrotto (' + (pdfBlob?.size || 0) + ' bytes)');
-          }
-          
-          const pdfBase64 = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const result = reader.result;
-              if (result && result.includes(',')) {
-                resolve(result.split(',')[1]);
-              } else {
-                reject(new Error('Conversione base64 fallita'));
-              }
-            };
-            reader.onerror = () => reject(new Error('FileReader error'));
-            reader.readAsDataURL(pdfBlob);
-          });
-          
-          if (!pdfBase64 || pdfBase64.length < 100) {
-            throw new Error('Base64 non valido');
-          }
-          
-          return pdfBase64;
-          
-        } catch (err) {
-          console.warn('Tentativo ' + attempt + '/' + retries + ' fallito:', err.message);
-          if (attempt === retries) throw err;
-          await new Promise(r => setTimeout(r, 1000 * attempt));
-        }
-      }
-    }
-
-    async function inviaAGoogleDrive(filename, pdfBase64, retries = 2) {
-      for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-          await fetch(GOOGLE_APPS_SCRIPT_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              filename: filename,
-              pdfBase64: pdfBase64
-            })
-          });
-          return true;
-        } catch (err) {
-          console.warn('Upload tentativo ' + attempt + '/' + retries + ' fallito:', err.message);
-          if (attempt === retries) throw err;
-          await new Promise(r => setTimeout(r, 1000 * attempt));
-        }
-      }
-    }
-
     function base64ToBlob(base64, type = 'application/pdf') {
       const byteCharacters = atob(base64);
       const byteNumbers = new Array(byteCharacters.length);
@@ -3000,12 +2975,6 @@ window.addEventListener('unhandledrejection', function(e) {
         let clientData = null;
 
         if (firebaseActive) {
-          // Forza l'autenticazione anonima del cliente prima di leggere da Firestore
-          if (auth && !auth.currentUser) {
-            console.log("Autenticazione anonima in corso per il cliente...");
-            await auth.signInAnonymously();
-          }
-          
           const doc = await db.collection('tricologia_consultations').doc(id).get();
           if (doc.exists) {
             clientData = doc.data();

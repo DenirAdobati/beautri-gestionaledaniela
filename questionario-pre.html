@@ -1346,10 +1346,16 @@
         // Caricamento foto su Storage
         if (selectedFile && firebaseActive) {
           document.getElementById("loader-text").textContent = "Caricamento foto prodotti in corso...";
-          const fileId = Date.now() + "_" + selectedFile.name;
-          const storageRef = storage.ref().child(`prodotti_pre/${fileId}`);
-          const uploadTask = await storageRef.put(selectedFile);
-          imageUrl = await uploadTask.ref.getDownloadURL();
+          try {
+            const fileId = Date.now() + "_" + selectedFile.name;
+            const storageRef = storage.ref().child(`prodotti_pre/${fileId}`);
+            const uploadTask = await storageRef.put(selectedFile);
+            imageUrl = await uploadTask.ref.getDownloadURL();
+          } catch (photoErr) {
+            // Se la foto non si carica, il questionario viene salvato comunque (senza foto)
+            console.warn("Caricamento foto non riuscito, proseguo senza foto:", photoErr);
+            imageUrl = "";
+          }
         }
 
         document.getElementById("loader-text").textContent = "Salvataggio risposte...";

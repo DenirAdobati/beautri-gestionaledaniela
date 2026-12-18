@@ -454,8 +454,9 @@
 
   <!-- Firebase SDK Compat -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <script src="firebase-config-v2.js?v=54"></script>
+  <script src="firebase-config-v2.js?v=65"></script>
 
   <script>
     // Configurazione domande per rendere le etichette descrittive ed ordinate
@@ -592,6 +593,18 @@
       console.warn("Inizializzazione Firebase fallita, caricamento in fallback offline:", e);
     }
 
+
+    // Aspetta che Firebase dica chi è collegato (il login si fa dal gestionale, stesso dominio)
+    function waitForStaffUser() {
+      return new Promise(resolve => {
+        if (!firebaseActive || typeof firebase.auth !== 'function') return resolve(null);
+        const unsubscribe = firebase.auth().onAuthStateChanged(user => {
+          unsubscribe();
+          resolve(user && !user.isAnonymous ? user : null);
+        });
+      });
+    }
+
     async function initReport() {
       const urlParams = new URLSearchParams(window.location.search);
       const docId = urlParams.get('id');
@@ -605,6 +618,11 @@
         let docData = null;
 
         if (firebaseActive) {
+          const staffUser = await waitForStaffUser();
+          if (!staffUser) {
+            showError("Accesso richiesto. Apri il gestionale, fai l'accesso con email e password e riprova.");
+            return;
+          }
           const doc = await db.collection('tricologia_consultations').doc(docId).get();
           if (doc.exists) {
             docData = doc.data();
