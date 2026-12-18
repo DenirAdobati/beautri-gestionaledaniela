@@ -22,19 +22,20 @@ window.addEventListener('unhandledrejection', function(e) {
   const DEFAULT_HOURS = "Lunedì: Chiuso\nMartedì: 13:30 - 21:00\nMercoledì: 13:30 - 21:00\nGiovedì: 09:00 - 12:00 / 14:00 - 18:45\nVenerdì: 09:00 - 12:00 / 14:00 - 19:30\nSabato: 08:00 - 17:30\nDomenica: Chiuso";
 
   // Mantenimento, listino 2027 (12 sedute). Unica quota = 1 seduta in omaggio.
-  // Il risparmio indicato è la differenza tra 12 sedute a rata e l'unica quota.
+  // Il risparmio NON si compila da solo (scelta del titolare, 18/12/2026): il campo resta vuoto
+  // e nel report del cliente la scritta "Risparmi ben" non compare, a meno che venga scritto a mano.
   const MAINTENANCE_DEFAULTS = {
     base: {
-      lui: { unica: "Lui 737€", seduta: "Lui 67€", risparmio: "67€" },
-      lei: { unica: "Lei 998€", seduta: "Lei 91€", risparmio: "94€" }
+      lui: { unica: "Lui 737€", seduta: "Lui 67€", risparmio: "" },
+      lei: { unica: "Lei 998€", seduta: "Lei 91€", risparmio: "" }
     },
     intermedio: {
-      lui: { unica: "Lui 858€", seduta: "Lui 78€", risparmio: "78€" },
-      lei: { unica: "Lei 1122€", seduta: "Lei 102€", risparmio: "102€" }
+      lui: { unica: "Lui 858€", seduta: "Lui 78€", risparmio: "" },
+      lei: { unica: "Lei 1122€", seduta: "Lei 102€", risparmio: "" }
     },
     avanzato: {
-      lui: { unica: "Lui 924€", seduta: "Lui 84€", risparmio: "84€" },
-      lei: { unica: "Lei 1265€", seduta: "Lei 115€", risparmio: "115€" }
+      lui: { unica: "Lui 924€", seduta: "Lui 84€", risparmio: "" },
+      lei: { unica: "Lei 1265€", seduta: "Lei 115€", risparmio: "" }
     }
   };
 
@@ -889,6 +890,7 @@ window.addEventListener('unhandledrejection', function(e) {
             maintenancePriceUnica: maintenancePriceUnicaVal,
             maintenancePriceSeduta: maintenancePriceSedutaVal,
             maintenanceSavings: maintenanceSavingsVal,
+            maintenanceSavingsHidden: (typeVal === 'mantenimento' && !maintenanceSavingsVal),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           };
 
@@ -926,6 +928,7 @@ window.addEventListener('unhandledrejection', function(e) {
             maintenancePriceUnica: maintenancePriceUnicaVal,
             maintenancePriceSeduta: maintenancePriceSedutaVal,
             maintenanceSavings: maintenanceSavingsVal,
+            maintenanceSavingsHidden: (typeVal === 'mantenimento' && !maintenanceSavingsVal),
             updatedAt: new Date().toISOString()
           };
 
@@ -3299,6 +3302,11 @@ window.addEventListener('unhandledrejection', function(e) {
           }
           if (displayMaintSavings) {
             displayMaintSavings.textContent = data.maintenanceSavings || "200/230€";
+            // Consulenze nuove salvate senza risparmio: la scritta "Risparmi ben" non si mostra.
+            // Quelle vecchie (senza questo campo) restano come sono sempre state.
+            if (data.maintenanceSavingsHidden && !data.maintenanceSavings && displayMaintSavings.parentElement) {
+              displayMaintSavings.parentElement.style.display = 'none';
+            }
           }
           if (maintTitleText && data.maintenanceLevel) {
             maintTitleText.textContent = `Percorso di Mantenimento ${data.maintenanceLevel.toUpperCase()} Personalizzato`;
