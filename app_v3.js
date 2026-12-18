@@ -21,18 +21,20 @@ window.addEventListener('unhandledrejection', function(e) {
   const DEFAULT_MENU = "https://menu.beautri.it/#percorsi";
   const DEFAULT_HOURS = "Lunedì: Chiuso\nMartedì: 13:30 - 21:00\nMercoledì: 13:30 - 21:00\nGiovedì: 09:00 - 12:00 / 14:00 - 18:45\nVenerdì: 09:00 - 12:00 / 14:00 - 19:30\nSabato: 08:00 - 17:30\nDomenica: Chiuso";
 
+  // Mantenimento, listino 2027 (12 sedute). Unica quota = 1 seduta in omaggio.
+  // Il risparmio indicato è la differenza tra 12 sedute a rata e l'unica quota.
   const MAINTENANCE_DEFAULTS = {
     base: {
-      lui: { unica: "Lui 572€", seduta: "Lui 52€", risparmio: "200€" },
-      lei: { unica: "Lei 814/858€", seduta: "Lei 74/78€", risparmio: "200/230€" }
+      lui: { unica: "Lui 737€", seduta: "Lui 67€", risparmio: "67€" },
+      lei: { unica: "Lei 998€", seduta: "Lei 91€", risparmio: "94€" }
     },
     intermedio: {
-      lui: { unica: "Lui 737€", seduta: "Lui 67€", risparmio: "210€" },
-      lei: { unica: "Lei 979/1023€", seduta: "Lei 89/93€", risparmio: "210/240€" }
+      lui: { unica: "Lui 858€", seduta: "Lui 78€", risparmio: "78€" },
+      lei: { unica: "Lei 1122€", seduta: "Lei 102€", risparmio: "102€" }
     },
     avanzato: {
-      lui: { unica: "Lui 836€", seduta: "Lui 76€", risparmio: "220€" },
-      lei: { unica: "Lei 1056/1144€", seduta: "Lei 96/104€", risparmio: "220/250€" }
+      lui: { unica: "Lui 924€", seduta: "Lui 84€", risparmio: "84€" },
+      lei: { unica: "Lei 1265€", seduta: "Lei 115€", risparmio: "115€" }
     }
   };
 
@@ -44,8 +46,8 @@ window.addEventListener('unhandledrejection', function(e) {
   };
 
   const PRODUCT_PRICES = {
-    "Lozione SOFT": 41,
-    "Lozione ACTIVE": 45,
+    "Lozione SOFT": 45,
+    "Lozione ACTIVE": 49,
     "Lozione PRO": 49,
     "Shampoo Nutriente": 29,
     "Shampoo Caduta GOLD": 29,
@@ -61,6 +63,10 @@ window.addEventListener('unhandledrejection', function(e) {
     "Maschera Nutriente": 37,
     "Conditioner Idratante": 29
   };
+
+  // Prezzi in vigore prima del listino 2027: servono solo al report delle consulenze molto vecchie
+  // salvate senza prezzo, che devono continuare a mostrare il prezzo di allora.
+  const LEGACY_PRODUCT_PRICES = Object.assign({}, PRODUCT_PRICES, { "Lozione SOFT": 41, "Lozione ACTIVE": 45 });
 
   // Prodotti caricati in memoria (Daniela)
   let recommendedProducts = [];
@@ -3200,7 +3206,7 @@ window.addEventListener('unhandledrejection', function(e) {
             priceText = `<span style="font-weight: 800; color: var(--gold-hover); font-size: 15px; margin-left: auto;">€ ${parseFloat(p.price).toFixed(2)}</span>`;
           } else {
             // Calcola retroattivamente per le consulenze passate se il prodotto è in listino
-            const listPrice = PRODUCT_PRICES[p.name];
+            const listPrice = LEGACY_PRODUCT_PRICES[p.name];
             if (listPrice) {
               priceText = `<span style="font-weight: 800; color: var(--gold-hover); font-size: 15px; margin-left: auto;">€ ${(listPrice * p.qty).toFixed(2)}</span>`;
             }
