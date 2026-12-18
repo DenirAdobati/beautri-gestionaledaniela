@@ -36,6 +36,13 @@ window.addEventListener('unhandledrejection', function(e) {
     }
   };
 
+  // Prezzi a seduta dei percorsi (listino 2027), usati per compilare da solo il "Costo cad."
+  // nella Consulenza Iniziale. Laser e "Altro" restano a inserimento manuale.
+  const TREATMENT_PRICES = {
+    donna: { "IGENIZZARE/PURIFICARE": 73, "DETOSSINARE": 89, "NUTRIRE": 93, "LENIRE": 93 },
+    uomo:  { "IGENIZZARE/PURIFICARE": 51, "DETOSSINARE": 61, "NUTRIRE": 71, "LENIRE": 71 }
+  };
+
   const PRODUCT_PRICES = {
     "Lozione SOFT": 41,
     "Lozione ACTIVE": 45,
@@ -350,6 +357,40 @@ window.addEventListener('unhandledrejection', function(e) {
     });
 
     // 3. Gestione Trattamenti/Sedute Dinamici
+    // Scelta Donna / Uomo per il percorso: decide i prezzi a seduta proposti
+    const treatmentGenderInput = document.getElementById('treatment-gender');
+    const treatmentGenderBtns = document.querySelectorAll('.treat-gender-btn');
+
+    function getTreatmentPrice(treatName) {
+      const gender = treatmentGenderInput ? treatmentGenderInput.value : "";
+      const list = TREATMENT_PRICES[gender];
+      return (list && list[treatName] !== undefined) ? list[treatName] : null;
+    }
+
+    // Imposta la scelta. Con updatePrices = true aggiorna il costo delle righe già presenti
+    // (solo per i tipi di seduta a listino); con false lascia i prezzi così come sono
+    // (serve quando si riapre una consulenza già salvata).
+    function setTreatmentGender(gender, updatePrices) {
+      if (!treatmentGenderInput) return;
+      treatmentGenderInput.value = gender || "";
+      treatmentGenderBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.gender === treatmentGenderInput.value);
+      });
+      if (updatePrices) {
+        treatmentsContainer.querySelectorAll('.treatment-row').forEach(row => {
+          const select = row.querySelector('.treat-type-select');
+          const priceInput = row.querySelector('.treat-price-input');
+          const price = getTreatmentPrice(select ? select.value : "");
+          if (price !== null && priceInput) priceInput.value = price;
+        });
+        recalculateEstimatedTotal();
+      }
+    }
+
+    treatmentGenderBtns.forEach(btn => {
+      btn.addEventListener('click', () => setTreatmentGender(btn.dataset.gender, true));
+    });
+
     function addTreatmentRow(data = {}) {
       const treatId = 'treat_' + Date.now() + Math.random().toString(36).substring(2, 5);
       const row = document.createElement('div');
@@ -406,6 +447,10 @@ window.addEventListener('unhandledrejection', function(e) {
         } else {
           customInput.style.display = 'none';
         }
+        // Prezzo a seduta da listino, in base a Donna / Uomo (resta modificabile a mano)
+        // Per Laser e "Altro" non c'è un prezzo a listino: il campo si svuota e si scrive a mano.
+        const listPrice = getTreatmentPrice(this.value);
+        priceInput.value = (listPrice !== null) ? listPrice : '';
         recalculateEstimatedTotal();
       });
 
@@ -828,6 +873,7 @@ window.addEventListener('unhandledrejection', function(e) {
             sessions: totalSessions || 12,
             price: totalPrice || 0,
             treatments: finalTreatments,
+            treatmentGender: (typeVal === 'iniziale' && treatmentGenderInput) ? treatmentGenderInput.value : "",
             expiryDate: expiryDateVal,
             products: finalProducts,
             menuLink: menuLinkVal,
@@ -864,6 +910,7 @@ window.addEventListener('unhandledrejection', function(e) {
             sessions: totalSessions || 12,
             price: totalPrice || 0,
             treatments: finalTreatments,
+            treatmentGender: (typeVal === 'iniziale' && treatmentGenderInput) ? treatmentGenderInput.value : "",
             expiryDate: expiryDateVal,
             products: finalProducts,
             menuLink: menuLinkVal,
@@ -1000,6 +1047,7 @@ window.addEventListener('unhandledrejection', function(e) {
       }
 
       // 6. Trattamenti / Sedute
+      setTreatmentGender(type === 'iniziale' ? (client.treatmentGender || "") : "", false);
       treatmentsContainer.innerHTML = "";
       if (type === 'iniziale') {
         if (client.treatments && client.treatments.length > 0) {
@@ -1063,6 +1111,7 @@ window.addEventListener('unhandledrejection', function(e) {
       recommendedProducts = [];
       
       treatmentsContainer.innerHTML = "";
+      setTreatmentGender("", false);
       addTreatmentRow();
 
       // Reset dei bottoni tipo consulenza
