@@ -3200,9 +3200,27 @@ window.addEventListener('unhandledrejection', function(e) {
       // Prodotti
       if (data.products && data.products.length > 0) {
         displayProductsList.innerHTML = "";
+        const prodMantenimento = data.type === 'mantenimento';
+        cardProductsSection.classList.toggle('mnt-prod', prodMantenimento);
+        const prodIntro = document.getElementById('products-intro-text');
+        if (prodIntro) prodIntro.style.display = prodMantenimento ? '' : 'none';
         data.products.forEach(p => {
           const li = document.createElement('li');
           li.className = 'prod-item';
+
+          if (prodMantenimento) {
+            // Stessa grafica del riquadro mantenimento: prezzo "29 €", quantità solo se più di 1
+            let tot = p.price ? parseFloat(p.price) : (LEGACY_PRODUCT_PRICES[p.name] ? LEGACY_PRODUCT_PRICES[p.name] * p.qty : NaN);
+            const totTxt = isNaN(tot) ? '' : (Number.isInteger(tot) ? String(tot) : tot.toFixed(2).replace('.', ',')) + ' €';
+            const q = parseInt(p.qty, 10);
+            li.innerHTML = `
+              <svg viewBox="0 0 24 24" fill="none" stroke="#B48F00" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/></svg>
+              <span><b>${escHtml(p.name)}</b>${q > 1 ? `<span class="mnt-q">× ${q}</span>` : ''}</span>
+              ${totTxt ? `<span class="mnt-p">${totTxt}</span>` : ''}
+            `;
+            displayProductsList.appendChild(li);
+            return;
+          }
           
           let priceText = '';
           if (p.price) {
@@ -3288,28 +3306,73 @@ window.addEventListener('unhandledrejection', function(e) {
         if (cardMantenimentoSection) {
           cardMantenimentoSection.style.display = 'block';
           
-          // Popola i prezzi e il risparmio
+          // Popola i prezzi e il risparmio (grafica nuova del 19/12/2026, i dati salvati non cambiano)
           const displayMaintPriceUnica = document.getElementById('maint-price-unica');
           const displayMaintPriceSeduta = document.getElementById('maint-price-seduta');
           const displayMaintSavings = document.getElementById('maint-savings');
           const maintTitleText = document.getElementById('mantenimento-title-text');
-          
+          const maintPriceFull = document.getElementById('maint-price-full');
+          const maintSeatValue = document.getElementById('maint-seat-value');
+          const maintProductValue = document.getElementById('maint-product-value');
+          const maintSavingsBox = document.getElementById('maint-savings-box');
+          const maintSeatSuffix = document.getElementById('maint-price-seduta-suffix');
+
+          // I prezzi sono salvati come testo ("Lei 998€", ma anche "Lui 572€ Lei 814/858€" nelle consulenze vecchie).
+          // Se il testo contiene un solo numero lo mostro pulito ("998 €") e ci faccio i conti; altrimenti lo mostro com'è.
+          const soloNumero = (txt) => {
+            const m = String(txt || '').trim().match(/^(?:lui|lei)?\s*€?\s*(\d+(?:[.,]\d{1,2})?)\s*€?$/i);
+            return m ? parseFloat(m[1].replace(',', '.')) : null;
+          };
+          const euro = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
+
+          const unicaTxt = data.maintenancePriceUnica || "Lui 572€ Lei 814/858€";
+          const sedutaTxt = data.maintenancePriceSeduta || "Lui 52€ Lei 74/78€";
+          const unicaNum = soloNumero(unicaTxt);
+          const sedutaNum = soloNumero(sedutaTxt);
+          // Consulenze dal 18/12/2026 in poi (prezzi 2027): hanno il campo maintenanceSavingsHidden.
+          const prezzi2027 = data.maintenanceSavingsHidden === true;
+
           if (displayMaintPriceUnica) {
-            displayMaintPriceUnica.textContent = data.maintenancePriceUnica || "Lui 572€ Lei 814/858€";
+            displayMaintPriceUnica.textContent = unicaNum !== null ? euro(unicaNum) : unicaTxt;
+            displayMaintPriceUnica.classList.toggle('mnt-testo', unicaNum === null);
           }
           if (displayMaintPriceSeduta) {
-            displayMaintPriceSeduta.textContent = data.maintenancePriceSeduta || "Lui 52€ Lei 74/78€";
+            displayMaintPriceSeduta.textContent = sedutaNum !== null ? euro(sedutaNum) : sedutaTxt;
+            if (displayMaintPriceSeduta.parentElement) displayMaintPriceSeduta.parentElement.classList.toggle('mnt-testo', sedutaNum === null);
+            if (maintSeatSuffix) maintSeatSuffix.style.display = sedutaNum !== null ? '' : 'none';
           }
-          if (displayMaintSavings) {
-            displayMaintSavings.textContent = data.maintenanceSavings || "200/230€";
-            // Consulenze nuove salvate senza risparmio: la scritta "Risparmi ben" non si mostra.
-            // Quelle vecchie (senza questo campo) restano come sono sempre state.
-            if (data.maintenanceSavingsHidden && !data.maintenanceSavings && displayMaintSavings.parentElement) {
-              displayMaintSavings.parentElement.style.display = 'none';
+          // Totale barrato = 12 sedute pagate una per una (solo se è davvero più alto dell'unica soluzione)
+          if (maintPriceFull) {
+            if (unicaNum !== null && sedutaNum !== null && sedutaNum * 12 > unicaNum) {
+              maintPriceFull.textContent = euro(sedutaNum * 12);
+              maintPriceFull.style.display = '';
+            } else {
+              maintPriceFull.style.display = 'none';
             }
           }
-          if (maintTitleText && data.maintenanceLevel) {
-            maintTitleText.textContent = `Percorso di Mantenimento ${data.maintenanceLevel.toUpperCase()} Personalizzato`;
+          if (maintSeatValue) {
+            maintSeatValue.textContent = sedutaNum !== null ? 'valore ' + euro(sedutaNum) : '';
+            maintSeatValue.style.display = sedutaNum !== null ? '' : 'none';
+          }
+          // "valore 29/49 €" del prodotto in omaggio: solo con i prezzi 2027
+          if (maintProductValue) maintProductValue.style.display = prezzi2027 ? '' : 'none';
+
+          if (displayMaintSavings) {
+            let risparmio = "";
+            if (data.maintenanceSavings) {
+              risparmio = data.maintenanceSavings;                 // scritto a mano: vale sempre quello
+            } else if (!prezzi2027) {
+              risparmio = "200/230€";                              // consulenze vecchie: come sono sempre state
+            } else if (sedutaNum !== null) {
+              // Consulenze nuove: 2 Beautrì Check (94) + 1 seduta + 1 prodotto (29 oppure 49)
+              risparmio = `${94 + sedutaNum + 29}/${94 + sedutaNum + 49} €`;
+            }
+            displayMaintSavings.textContent = risparmio;
+            if (maintSavingsBox) maintSavingsBox.style.display = risparmio ? '' : 'none';
+          }
+          if (maintTitleText) {
+            const liv = String(data.maintenanceLevel || '').trim();
+            maintTitleText.textContent = liv ? `Mantenimento · ${liv.charAt(0).toUpperCase()}${liv.slice(1).toLowerCase()}` : 'Mantenimento';
           }
         }
       } else {
