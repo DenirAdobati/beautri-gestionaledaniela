@@ -88,6 +88,8 @@ window.addEventListener('unhandledrejection', function(e) {
   let selectedPdfFile = null;
   let existingPdfUrl = null;
   let editingConsultationId = null;
+  // true quando Daniela ha scritto a mano la scadenza dell'offerta: da lì in poi non si ricalcola da sola
+  let expiryManual = false;
 
   // Rende innocuo un testo prima di inserirlo nell'HTML (i nomi arrivano anche dal questionario pubblico)
   function escHtml(value) {
@@ -339,13 +341,27 @@ window.addEventListener('unhandledrejection', function(e) {
       if (menuLink) menuLink.value = DEFAULT_MENU;
       if (salonHours) salonHours.value = DEFAULT_HOURS;
       
-      // Imposta data di scadenza di default a 30 giorni da oggi
-      const today = new Date();
-      today.setDate(today.getDate() + 30);
-      const year = today.getFullYear();
-      const month = String(today.getMonth() + 1).padStart(2, '0');
-      const day = String(today.getDate()).padStart(2, '0');
-      if (expiryDate) expiryDate.value = `${year}-${month}-${day}`;
+      // Scadenza dell'offerta già compilata (vedi applyAutoExpiry qui sotto)
+      expiryManual = false;
+      applyAutoExpiry();
+    }
+
+    // Scadenza automatica dell'offerta (deciso dal titolare il 19/12/2026):
+    // consulenza iniziale = oggi + 3 giorni, mantenimento = oggi + 10 giorni.
+    // Si compila all'apertura del modulo, si aggiorna al cambio di tipo e si ricalcola
+    // quando Daniela genera il link (i giorni partono da quel momento).
+    // Non tocca mai una data scritta a mano né una consulenza già salvata che si sta modificando.
+    function applyAutoExpiry() {
+      if (!expiryDate || editingConsultationId || expiryManual) return;
+      const days = { iniziale: 3, mantenimento: 10 }[consultationType ? consultationType.value : 'iniziale'];
+      if (!days) return; // consulenza di controllo: nessuna offerta
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      expiryDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    if (expiryDate) {
+      expiryDate.addEventListener('input', () => { expiryManual = true; });
+      expiryDate.addEventListener('change', () => { expiryManual = true; });
     }
 
     // 2. Navigazione Tab
@@ -689,6 +705,7 @@ window.addEventListener('unhandledrejection', function(e) {
     function selectConsultationType(type) {
       if (!consultationType) return;
       consultationType.value = type;
+      applyAutoExpiry();
 
       // Aggiorna la classe attiva sui bottoni
       if (typeBtnIniziale) typeBtnIniziale.classList.toggle('active', type === 'iniziale');
@@ -785,6 +802,7 @@ window.addEventListener('unhandledrejection', function(e) {
       let maintenanceSavingsVal = "";
       
       if (typeVal === 'iniziale' || typeVal === 'mantenimento') {
+        applyAutoExpiry(); // i giorni partono da quando si genera il link
         expiryDateVal = expiryDate ? expiryDate.value : "";
       }
       
