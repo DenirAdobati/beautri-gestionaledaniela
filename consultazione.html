@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=55">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&family=Caveat:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=73">
+  <link rel="stylesheet" href="style.css?v=74">
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -83,23 +83,31 @@
       </div>
 
       <!-- PROPOSTA DI PERCORSO -->
-      <div class="q-card" id="card-percorso-section">
+      <div class="q-card mnt" id="card-percorso-section">
         <h3 class="form-title">
           <i data-lucide="sparkles" style="color: var(--gold); width: 22px; height: 22px;"></i>
           <span id="percorso-title-text">Il tuo Percorso Personalizzato</span>
         </h3>
-        
-        <div id="display-treatments-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
-          <!-- Popolato via JS con le righe delle sedute -->
+
+        <!-- Grafica uguale al mantenimento (19/12/2026). Stili: style.css, blocco .mnt -->
+        <div class="mnt-h">
+          <p class="mnt-k">Pensato per te da Daniela</p>
+          <h2>Il tuo percorso<span id="percorso-sedute-text"></span></h2>
         </div>
 
-        <div id="display-payment-plan" style="border-top: 1.5px solid var(--border); padding-top: 16px; margin-top: 16px;">
-          <!-- Popolato via JS con il piano di pagamento (costo a seduta o rateizzato) -->
+        <div id="display-treatments-list" class="mnt-fasi">
+          <!-- Popolato via JS: un riquadro per trattamento -->
         </div>
 
-        <!-- Tasto Altre Informazioni sul Percorso -->
-        <button type="button" class="btn-info-percorso" id="btn-open-info-percorso">
-          <i data-lucide="info" style="width: 18px; height: 18px;"></i>
+        <div id="display-payment-plan" style="display: none;">
+          <!-- Non più usato: il piano di pagamento è dentro l'elenco qui sopra -->
+        </div>
+
+        <p class="mnt-noc"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg><span><b>Nessun contratto.</b> Paghi seduta per seduta.</span></p>
+
+        <!-- Altre Informazioni sul Percorso: scritta sottolineata (non più tasto) -->
+        <button type="button" class="mnt-link-info" id="btn-open-info-percorso">
+          <i data-lucide="info" style="width: 17px; height: 17px;"></i>
           Altre informazioni sul percorso
         </button>
       </div>
@@ -707,7 +715,7 @@
 
   <!-- Local Config & App Logic -->
   <script src="firebase-config-v2.js?v=65"></script>
-  <script src="app_v3.js?v=77"></script>
+  <script src="app_v3.js?v=78"></script>
 
   <script>
     // Initialize lucide icons

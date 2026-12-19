@@ -3125,82 +3125,40 @@ window.addEventListener('unhandledrejection', function(e) {
       let totalSessions = 0;
       let totalPrice = 0;
 
-      treatmentsList.forEach(t => {
+      // Grafica nuova del 19/12/2026 (come il mantenimento): un solo elenco, un riquadro per trattamento.
+      // Il vecchio «piano di pagamento» ripeteva le stesse cose e non si mostra più.
+      const euroTxt = (n) => { const v = Number(n) || 0; return (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')) + ' €'; };
+      // I nomi salvati tutti in maiuscolo ("LENIRE") si mostrano come "Lenire"
+      const nomeBello = (n) => { const x = String(n || ''); return (x && x === x.toUpperCase()) ? x.charAt(0) + x.slice(1).toLowerCase() : x; };
+
+      treatmentsList.forEach((t, index) => {
         totalSessions += t.sessionsCount;
         totalPrice += t.sessionsCount * t.pricePerSession;
 
-        const itemDiv = document.createElement('div');
-        itemDiv.className = 'prod-item';
-        itemDiv.style.background = '#fff';
-        itemDiv.style.border = '1.5px solid var(--border)';
-        itemDiv.style.boxShadow = 'none';
-        itemDiv.style.display = 'flex';
-        itemDiv.style.justifyContent = 'space-between';
-        itemDiv.style.alignItems = 'center';
-        itemDiv.style.padding = '12px 14px';
+        const num = `<span class="mnt-num"><b>${escHtml(t.sessionsCount)}</b> ${t.sessionsCount == 1 ? 'seduta' : 'sedute'}</span>`;
+        let quando = num;
+        if (treatmentsList.length > 1) {
+          if (index === 0) quando = (t.sessionsCount == 1 ? 'la prima ' : 'le prime ') + num;
+          else quando = (t.sessionsCount == 1 ? 'la successiva ' : 'le successive ') + num;
+        }
 
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'mnt-fase';
         itemDiv.innerHTML = `
-          <div style="text-align: left; display: flex; flex-direction: column;">
-            <span class="prod-name" style="font-size: 15px;">${t.name}</span>
-            <span style="font-size: 11px; color: var(--gray); margin-top: 2px; font-weight: 500;">Pagamento seduta per seduta</span>
-          </div>
-          <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end;">
-            <span style="font-weight: 800; color: var(--gold-hover); font-size: 16px;">€ ${t.pricePerSession.toFixed(2)} <span style="font-size: 10px; font-weight: 600; color: var(--gray);">/ cad.</span></span>
-            <span style="font-size: 11px; font-weight: 700; color: var(--dark); margin-top: 2px;">N. Sedute: ${t.sessionsCount}</span>
-          </div>
+          <div class="mnt-tx"><p class="mnt-k">${quando}</p><p class="mnt-n">${escHtml(nomeBello(t.name))}</p></div>
+          <div class="mnt-pr"><p class="mnt-lab">a seduta</p><p class="mnt-now">${euroTxt(t.pricePerSession)}</p></div>
         `;
         displayTreatmentsList.appendChild(itemDiv);
       });
 
-      // Generazione del Piano di Pagamento (Seduta per Seduta)
-      if (displayPaymentPlan) {
-        displayPaymentPlan.innerHTML = "";
-        
-        if (treatmentsList.length === 1) {
-          const t = treatmentsList[0];
-          displayPaymentPlan.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; background: var(--gray-light); padding: 12px 14px; border-radius: var(--radius-sm);">
-              <span style="font-size: 11px; font-weight: 700; color: var(--gray); text-transform: uppercase;">Costo a Seduta</span>
-              <span style="font-size: 18px; font-weight: 800; color: var(--gold-hover);">€ ${t.pricePerSession.toFixed(2)}</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 0 14px;">
-              <span style="font-size: 12px; font-weight: 600; color: var(--gray);">Sedute Totali</span>
-              <span style="font-size: 14px; font-weight: 700; color: var(--black);">${t.sessionsCount} sedute</span>
-            </div>
-          `;
-        } else if (treatmentsList.length > 1) {
-          let html = `
-            <div style="font-size: 11px; font-weight: 700; color: var(--gray); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.05em;">
-              Piano di Pagamento (Seduta per Seduta)
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 8px;">
-          `;
-          
-          treatmentsList.forEach((t, index) => {
-            let label = "";
-            if (index === 0) {
-              label = `Le prime ${t.sessionsCount} sedute`;
-            } else {
-              label = `Le successive ${t.sessionsCount} sedute`;
-            }
-            
-            html += `
-              <div style="display: flex; justify-content: space-between; align-items: center; background: var(--gray-light); padding: 10px 14px; border-radius: var(--radius-sm);">
-                <span style="font-size: 13px; font-weight: 600; color: var(--dark);">${label}</span>
-                <span style="font-size: 15px; font-weight: 800; color: var(--gold-hover);">€ ${t.pricePerSession.toFixed(2)} <span style="font-size: 10px; font-weight: 600; color: var(--gray);">/ cad.</span></span>
-              </div>
-            `;
-          });
-          
-          html += `</div>`;
-          displayPaymentPlan.innerHTML = html;
-        }
-      }
+      const percorsoSedute = document.getElementById('percorso-sedute-text');
+      if (percorsoSedute) percorsoSedute.textContent = totalSessions ? ` · ${totalSessions} ${totalSessions == 1 ? 'seduta' : 'sedute'}` : '';
+      if (displayPaymentPlan) { displayPaymentPlan.innerHTML = ""; displayPaymentPlan.style.display = 'none'; }
 
       // Prodotti
       if (data.products && data.products.length > 0) {
         displayProductsList.innerHTML = "";
-        const prodMantenimento = data.type === 'mantenimento';
+        const prodMantenimento = true; // dal 19/12/2026 la grafica nuova vale per tutte le consulenze
         cardProductsSection.classList.toggle('mnt-prod', prodMantenimento);
         const prodIntro = document.getElementById('products-intro-text');
         if (prodIntro) prodIntro.style.display = prodMantenimento ? '' : 'none';

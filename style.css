@@ -1674,3 +1674,24 @@ select:focus {
   .mnt-now { font-size: 34px; }
   .mnt-risparmio { font-size: 16px; }
 }
+
+/* percorso della consulenza iniziale: stessa grafica (19/12/2026) */
+.mnt-fasi { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+.mnt-fase { background: #FFFBEA; border: 2px solid #F5C200; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mnt-tx { flex: 1; min-width: 130px; text-align: left; }
+.mnt-n { font: 800 21px/1.15 Poppins, Inter, sans-serif; letter-spacing: -.02em; margin-top: 3px; color: #0A0A0A; }
+.mnt-num { font: 700 23px/1 Caveat, cursive; color: #0A0A0A; background: linear-gradient(transparent 55%, rgba(245,194,0,.75) 55%); padding: 0 4px; white-space: nowrap; }
+.mnt .mnt-num b { font: 900 21px/1 Poppins, Inter, sans-serif; letter-spacing: -.02em; margin-right: 2px; }
+.mnt-pr { margin-left: auto; text-align: right; }
+.mnt-pr .mnt-lab { font-size: 18px; }
+.mnt-pr .mnt-now { font-size: 26px; padding: 7px 12px; }
+.mnt-noc { display: flex; align-items: center; gap: 9px; margin-top: 16px; font: 600 16px/1.3 Inter, sans-serif; color: #2A2724; }
+.mnt-noc svg { flex: none; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: #E5243B; }
+.mnt .mnt-noc b { color: #E5243B; font-weight: 800; }
+.mnt-link-info { margin: 18px auto 0; display: flex; align-items: center; justify-content: center; gap: 7px; background: none; border: 0; padding: 4px; color: #854d0e; font: 600 15px Inter, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+@media (max-width: 480px) {
+  .mnt-h h2 { font-size: 22px; }
+  .mnt-fase { padding: 12px 14px; gap: 10px; }
+  .mnt-fase .mnt-k, .mnt-num { font-size: 21px; }
+  .mnt-noc { font-size: 15px; }
+}
