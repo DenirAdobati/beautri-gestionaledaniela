@@ -69,6 +69,18 @@ window.addEventListener('unhandledrejection', function(e) {
   // salvate senza prezzo, che devono continuare a mostrare il prezzo di allora.
   const LEGACY_PRODUCT_PRICES = Object.assign({}, PRODUCT_PRICES, { "Lozione SOFT": 41, "Lozione ACTIVE": 45 });
 
+  // Foto dei prodotti mostrate nel report del cliente (cartella foto-prodotti/, prese dal menu).
+  // Se aggiungi un prodotto a PRODUCT_PRICES, aggiungi qui la sua foto; senza foto si vede il barattolino disegnato.
+  const PRODUCT_IMAGES = {
+    "lozione soft": "loz-soft", "lozione active": "loz-active", "lozione pro": "loz-pro",
+    "shampoo nutriente": "sh-nutriente", "shampoo caduta gold": "sh-gold", "shampoo caduta silver": "sh-silver",
+    "shampoo caduta platinum": "sh-platinum", "shampoo purificante": "sh-purificante",
+    "shampoo equilibrante": "sh-equilibrante", "shampoo forfora": "sh-forfora", "shampoo delicato": "sh-delicato",
+    "emulsione lenitiva": "emu-lenitiva", "emulsione avvolgente": "emu-avvolgente",
+    "maschera rigenerante": "lun-rigenerante", "maschera nutriente": "lun-nutriente",
+    "conditioner idratante": "lun-conditioner"
+  };
+
   // Prodotti caricati in memoria (Daniela)
   let recommendedProducts = [];
 
@@ -3171,8 +3183,12 @@ window.addEventListener('unhandledrejection', function(e) {
             let tot = p.price ? parseFloat(p.price) : (LEGACY_PRODUCT_PRICES[p.name] ? LEGACY_PRODUCT_PRICES[p.name] * p.qty : NaN);
             const totTxt = isNaN(tot) ? '' : (Number.isInteger(tot) ? String(tot) : tot.toFixed(2).replace('.', ',')) + ' €';
             const q = parseInt(p.qty, 10);
+            const fotoFile = PRODUCT_IMAGES[String(p.name || '').trim().toLowerCase()];
+            const foto = fotoFile
+              ? `<span class="mnt-foto"><img src="foto-prodotti/${fotoFile}.webp" alt="" loading="lazy"></span>`
+              : `<span class="mnt-foto"><svg viewBox="0 0 24 24" fill="none" stroke="#B48F00" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/></svg></span>`;
             li.innerHTML = `
-              <svg viewBox="0 0 24 24" fill="none" stroke="#B48F00" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/></svg>
+              ${foto}
               <span><b>${escHtml(p.name)}</b>${q > 1 ? `<span class="mnt-q">× ${q}</span>` : ''}</span>
               ${totTxt ? `<span class="mnt-p">${totTxt}</span>` : ''}
             `;

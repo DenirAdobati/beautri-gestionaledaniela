@@ -1695,3 +1695,8 @@ select:focus {
   .mnt-fase .mnt-k, .mnt-num { font-size: 21px; }
   .mnt-noc { font-size: 15px; }
 }
+
+/* foto del prodotto nell'elenco (19/12/2026) */
+.mnt-prod .mnt-foto { flex: none; width: 46px; height: 56px; display: grid; place-items: center; }
+.mnt-prod .mnt-foto img { width: 46px; height: 56px; object-fit: contain; display: block; }
+.mnt-prod .prod-item { padding: 9px 0; gap: 12px; }
